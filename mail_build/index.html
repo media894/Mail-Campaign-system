@@ -1,0 +1,1807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>EmailPulse — Validator & Bulk Sender</title>
+<style>
+  :root {
+    --bg: #0b0f1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e2d45;
+    --accent: #3b82f6;
+    --accent2: #6366f1;
+    --green: #10b981;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --purple: #8b5cf6;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --card-shadow: 0 4px 24px rgba(0,0,0,0.4);
+    --radius: 12px;
+    --font: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Sidebar ── */
+  .layout { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    width: 240px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 24px 0;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    padding: 0 20px 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .logo h1 { font-size: 20px; font-weight: 700; color: #fff; }
+  .logo span { color: var(--accent); }
+  .logo p { font-size: 11px; color: var(--muted); margin-top: 2px; letter-spacing: 0.5px; }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    cursor: pointer;
+    border-radius: 8px;
+    margin: 2px 8px;
+    font-size: 13.5px;
+    color: var(--muted);
+    transition: all 0.15s;
+    border: none;
+    background: none;
+    width: calc(100% - 16px);
+    text-align: left;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(59,130,246,0.15); color: var(--accent); font-weight: 500; }
+  .nav-item .icon { font-size: 16px; width: 20px; text-align: center; }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding: 16px 20px 0;
+    border-top: 1px solid var(--border);
+  }
+  .quota-bar-wrap { margin-top: 8px; }
+  .quota-bar-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .quota-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .quota-bar-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s; }
+
+  /* ── Main ── */
+  .main { margin-left: 240px; flex: 1; padding: 32px; max-width: calc(100vw - 240px); }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ── Page Header ── */
+  .page-header { margin-bottom: 28px; }
+  .page-header h2 { font-size: 24px; font-weight: 700; color: #fff; }
+  .page-header p { color: var(--muted); font-size: 14px; margin-top: 4px; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: var(--card-shadow);
+    margin-bottom: 20px;
+  }
+  .card h3 { font-size: 15px; font-weight: 600; margin-bottom: 16px; color: #fff; }
+
+  /* ── Form Elements ── */
+  label { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  input[type="text"], input[type="email"], input[type="password"], input[type="number"], select, textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-size: 14px;
+    font-family: var(--font);
+    transition: border-color 0.15s;
+    outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 120px; }
+
+  .form-row { display: grid; gap: 16px; margin-bottom: 16px; }
+  .form-row.cols-2 { grid-template-columns: 1fr 1fr; }
+  .form-row.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .form-group { margin-bottom: 16px; }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+    font-family: var(--font);
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #2563eb; }
+  .btn-success { background: var(--green); color: #fff; }
+  .btn-success:hover { background: #059669; }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: var(--border); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-sm { padding: 6px 14px; font-size: 12px; }
+
+  /* ── Status Badges ── */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .badge-valid { background: rgba(16,185,129,0.15); color: var(--green); }
+  .badge-invalid { background: rgba(239,68,68,0.15); color: var(--red); }
+  .badge-risky { background: rgba(245,158,11,0.15); color: var(--yellow); }
+  .badge-unknown { background: rgba(100,116,139,0.15); color: var(--muted); }
+
+  /* ── Score Circle ── */
+  .score-circle {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 22px;
+    border: 3px solid;
+    flex-shrink: 0;
+  }
+  .score-circle small { font-size: 10px; font-weight: 400; color: var(--muted); }
+
+  /* ── Validation Result ── */
+  .result-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-top: 20px;
+    animation: fadeIn 0.3s ease;
+  }
+  .result-header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+  .result-info { flex: 1; }
+  .result-email { font-size: 16px; font-weight: 600; color: #fff; word-break: break-all; }
+  .result-time { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .checks-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .check-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .check-icon { font-size: 16px; margin-top: 1px; }
+  .check-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .check-value { font-size: 13px; color: var(--text); margin-top: 2px; font-weight: 500; }
+  .check-detail { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+  /* ── Tables ── */
+  .table-wrap { overflow-x: auto; margin-top: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { padding: 10px 14px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody td { padding: 10px 14px; color: var(--text); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ── Progress ── */
+  .progress-wrap { margin: 20px 0; }
+  .progress-bar-outer { background: var(--border); border-radius: 4px; height: 8px; overflow: hidden; }
+  .progress-bar-inner { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 4px; transition: width 0.3s; }
+  .progress-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+
+  /* ── Stats Row ── */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; }
+  .stat-value { font-size: 28px; font-weight: 700; color: #fff; }
+  .stat-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* ── SMTP Presets ── */
+  .preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .preset-btn {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .preset-btn:hover, .preset-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(59,130,246,0.08); }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 2px; background: var(--bg); border-radius: 8px; padding: 4px; border: 1px solid var(--border); margin-bottom: 20px; width: fit-content; }
+  .tab { padding: 8px 18px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--muted); transition: all 0.15s; }
+  .tab.active { background: var(--accent); color: #fff; }
+
+  /* ── Toggle ── */
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .toggle-row:last-child { border-bottom: none; }
+  .toggle-label { font-size: 13px; color: var(--text); }
+  .toggle-desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .toggle {
+    position: relative;
+    width: 40px; height: 22px;
+    background: var(--border);
+    border-radius: 11px;
+    cursor: pointer;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; background: #fff; border-radius: 50%; transition: left 0.2s; }
+  .toggle.on::after { left: 21px; }
+
+  /* ── File Drop ── */
+  .file-drop {
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: var(--muted);
+  }
+  .file-drop:hover, .file-drop.drag-over { border-color: var(--accent); color: var(--text); background: rgba(59,130,246,0.05); }
+  .file-drop .icon { font-size: 36px; margin-bottom: 12px; }
+  .file-drop p { font-size: 14px; }
+  .file-drop small { font-size: 12px; color: var(--muted); }
+
+  /* ── Toast ── */
+  #toastContainer { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+  .toast {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 20px;
+    font-size: 13px;
+    min-width: 250px;
+    animation: slideIn 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: var(--card-shadow);
+  }
+  .toast.success { border-left: 3px solid var(--green); }
+  .toast.error { border-left: 3px solid var(--red); }
+  .toast.info { border-left: 3px solid var(--accent); }
+
+  /* ── Animations ── */
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── MX Records ── */
+  .mx-list { margin-top: 8px; }
+  .mx-item { display: flex; justify-content: space-between; font-size: 11px; background: var(--surface2); border-radius: 4px; padding: 4px 8px; margin-bottom: 4px; color: var(--muted); }
+
+  /* ── Suggestions ── */
+  .suggestions { margin-top: 12px; }
+  .suggestion { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.2); border-radius: 6px; padding: 8px 12px; font-size: 12px; color: var(--yellow); margin-bottom: 6px; }
+
+  /* ── Email Template Editor ── */
+  .template-vars { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .var-chip { background: rgba(99,102,241,0.15); color: var(--accent2); border: 1px solid rgba(99,102,241,0.3); border-radius: 4px; padding: 2px 8px; font-size: 11px; font-family: monospace; cursor: pointer; }
+  .var-chip:hover { background: rgba(99,102,241,0.3); }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .sidebar { width: 56px; }
+    .nav-item span, .logo p, .logo h1 .wordmark { display: none; }
+    .main { margin-left: 56px; padding: 20px; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+<!-- ── SIDEBAR ── -->
+<aside class="sidebar">
+  <div class="logo">
+    <h1>Email<span>Pulse</span></h1>
+    <p>VALIDATOR & SENDER</p>
+  </div>
+
+  <button class="nav-item active" onclick="showPage('validate-single')" data-page="validate-single">
+    <span class="icon">🔍</span><span>Single Validate</span>
+  </button>
+  <button class="nav-item" onclick="showPage('validate-bulk')" data-page="validate-bulk">
+    <span class="icon">📋</span><span>Bulk Validate</span>
+  </button>
+  <button class="nav-item" onclick="showPage('smtp-config')" data-page="smtp-config">
+    <span class="icon">⚙️</span><span>SMTP Config</span>
+  </button>
+  <button class="nav-item" onclick="showPage('bulk-send')" data-page="bulk-send">
+    <span class="icon">📨</span><span>Bulk Send</span>
+  </button>
+  <button class="nav-item" onclick="showPage('campaign')" data-page="campaign">
+    <span class="icon">🚀</span><span>Campaign (2L+)</span>
+  </button>
+  <button class="nav-item" onclick="showPage('activity-log')" data-page="activity-log">
+    <span class="icon">📊</span><span>Activity Log</span>
+  </button>
+
+  <div class="sidebar-footer" style="display:none">
+    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;">Daily Quota</div>
+    <div class="quota-bar-wrap">
+      <div class="quota-bar-label">
+        <span id="quotaUsed">0</span>
+        <span id="quotaMax">3000</span>
+      </div>
+      <div class="quota-bar"><div class="quota-bar-fill" id="quotaFill" style="width:0%"></div></div>
+    </div>
+  </div>
+</aside>
+
+<!-- ── MAIN CONTENT ── -->
+<main class="main">
+
+  <!-- ════ PAGE: SINGLE VALIDATE ════ -->
+  <div class="page active" id="page-validate-single">
+    <div class="page-header">
+      <h2>🔍 Single Email Validator</h2>
+      <p>Deep validation: syntax → domain → MX records → SMTP ping</p>
+    </div>
+
+    <div class="card">
+      <div class="form-group">
+        <label>Email Address</label>
+        <div style="display:flex;gap:10px">
+          <input type="email" id="singleEmail" placeholder="user@example.com" onkeydown="if(event.key==='Enter') validateSingle()" />
+          <button class="btn btn-primary" onclick="validateSingle()" id="singleBtn">
+            <span>🔍</span> Validate
+          </button>
+        </div>
+      </div>
+
+      <div style="margin-top: 16px;">
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label">SMTP Verification</div>
+            <div class="toggle-desc">Connect to mail server to verify address exists</div>
+          </div>
+          <div class="toggle on" id="toggleSmtp" onclick="toggleOpt(this)"></div>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label">Disposable Email Check</div>
+            <div class="toggle-desc">Detect temporary/throwaway email services</div>
+          </div>
+          <div class="toggle on" id="toggleDisposable" onclick="toggleOpt(this)"></div>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label">Role-Based Detection</div>
+            <div class="toggle-desc">Flag admin@, noreply@, support@ etc.</div>
+          </div>
+          <div class="toggle" id="toggleRoleBased" onclick="toggleOpt(this)"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="singleResult"></div>
+  </div>
+
+  <!-- ════ PAGE: BULK VALIDATE ════ -->
+  <div class="page" id="page-validate-bulk">
+    <div class="page-header">
+      <h2>📋 Bulk Email Validator</h2>
+      <p>Validate up to 5,000 emails — paste, upload CSV, or type a list</p>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab(this,'tab-paste')">Paste Emails</div>
+      <div class="tab" onclick="switchTab(this,'tab-upload')">Upload CSV/TXT</div>
+    </div>
+
+    <div class="card" style="margin-bottom: 16px;">
+      <h3>Validation Settings</h3>
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-label">SMTP Verification</div>
+          <div class="toggle-desc">Connect to mail server to verify address exists</div>
+        </div>
+        <div class="toggle on" id="bulkToggleSmtp" onclick="toggleOpt(this)"></div>
+      </div>
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-label">Disposable Email Check</div>
+          <div class="toggle-desc">Detect temporary/throwaway email services</div>
+        </div>
+        <div class="toggle on" id="bulkToggleDisposable" onclick="toggleOpt(this)"></div>
+      </div>
+    </div>
+
+    <div class="card" id="tab-paste">
+      <div class="form-group">
+        <label>Email List (one per line)</label>
+        <textarea id="bulkEmails" placeholder="user1@example.com&#10;user2@domain.com&#10;user3@company.org" style="min-height:160px"></textarea>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <button class="btn btn-primary" onclick="startBulkValidation()" id="bulkValidateBtn">
+          ⚡ Validate All
+        </button>
+        <button class="btn btn-ghost btn-sm" onclick="loadSampleEmails()">Load Sample</button>
+        <span id="emailCount" style="font-size:12px;color:var(--muted);margin-left:auto"></span>
+      </div>
+    </div>
+
+    <div class="card" id="tab-upload" style="display:none">
+      <div class="file-drop" id="fileDrop" onclick="document.getElementById('fileInput').click()" 
+           ondragover="event.preventDefault();this.classList.add('drag-over')"
+           ondragleave="this.classList.remove('drag-over')"
+           ondrop="handleFileDrop(event)">
+        <div class="icon">📂</div>
+        <p>Click to select or drag & drop your file</p>
+        <small>Supports Excel (.xlsx, .xls), CSV, Text, Markdown, etc. · Max 10MB · Max 5,000 emails</small>
+      </div>
+      <input type="file" id="fileInput" style="display:none" accept=".xlsx,.xls,.csv,.txt,.md,.markdown" onchange="handleFileSelect(event)" />
+      <div id="fileInfo" style="margin-top:12px;font-size:13px;color:var(--muted)"></div>
+      <div style="margin-top:16px">
+        <button class="btn btn-primary" onclick="startUploadValidation()" id="uploadValidateBtn" disabled>
+          ⚡ Validate File
+        </button>
+      </div>
+    </div>
+
+    <div id="bulkProgress" style="display:none">
+      <div class="card">
+        <h3>⏳ Validation in Progress</h3>
+        <div class="progress-wrap">
+          <div class="progress-label">
+            <span id="progressText">0 / 0 validated</span>
+            <span id="progressPct">0%</span>
+          </div>
+          <div class="progress-bar-outer">
+            <div class="progress-bar-inner" id="progressBar" style="width:0%"></div>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--muted)" id="progressEta"></div>
+      </div>
+    </div>
+
+    <div id="bulkResults" style="display:none">
+      <div class="stats-row" id="bulkStats"></div>
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+          <h3>Results</h3>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-ghost btn-sm" onclick="downloadResults('all')">⬇ All</button>
+            <button class="btn btn-ghost btn-sm" onclick="downloadResults('valid')" style="color:var(--green)">✅ Valid</button>
+            <button class="btn btn-ghost btn-sm" onclick="downloadResults('invalid')" style="color:var(--red)">❌ Invalid</button>
+            <button class="btn btn-ghost btn-sm" onclick="downloadResults('risky')" style="color:var(--yellow)">⚠ Risky</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="resultsTable">
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Status</th>
+                <th>Score</th>
+                <th>Syntax</th>
+                <th>MX</th>
+                <th>SMTP</th>
+                <th>Time</th>
+              </tr>
+            </thead>
+            <tbody id="resultsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════ PAGE: SMTP CONFIG ════ -->
+  <div class="page" id="page-smtp-config">
+    <div class="page-header">
+      <h2>⚙️ SMTP Configuration</h2>
+      <p>Configure your mail server for sending campaigns</p>
+    </div>
+
+    <div class="card">
+      <h3>Quick Presets</h3>
+      <div class="preset-grid" id="smtpPresets"></div>
+    </div>
+
+    <div class="card">
+      <h3>Mailer Settings</h3>
+      <div class="form-group">
+        <label>Sending Provider</label>
+        <select id="mailerProvider" onchange="toggleProviderFields()">
+          <option value="smtp">SMTP Server</option>
+          <option value="sendgrid">SendGrid API</option>
+          <option value="ses">Amazon SES API</option>
+        </select>
+      </div>
+
+      <div id="smtpFieldsGroup">
+        <div class="form-row cols-2">
+          <div class="form-group">
+            <label>SMTP Host</label>
+            <input type="text" id="smtpHost" placeholder="smtp.gmail.com" />
+          </div>
+          <div class="form-row cols-2">
+            <div class="form-group">
+              <label>Port</label>
+              <input type="number" id="smtpPort" value="587" />
+            </div>
+            <div class="form-group">
+              <label>Security</label>
+              <select id="smtpSecure">
+                <option value="false">STARTTLS (587)</option>
+                <option value="true">SSL/TLS (465)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="form-row cols-2">
+          <div class="form-group">
+            <label>Username / Email</label>
+            <input type="text" id="smtpUser" placeholder="your@email.com" />
+          </div>
+          <div class="form-group">
+            <label>Password / App Password</label>
+            <input type="password" id="smtpPass" placeholder="••••••••••••" />
+          </div>
+        </div>
+      </div>
+
+      <div id="sendgridFieldsGroup" style="display:none">
+        <div class="form-group">
+          <label>SendGrid API Key</label>
+          <input type="password" id="sendgridApiKey" placeholder="SG.xxxxxxxxxxxxxxxxxxxxxx" />
+        </div>
+      </div>
+
+      <div id="sesFieldsGroup" style="display:none">
+        <div class="form-row cols-3">
+          <div class="form-group" style="grid-column: span 2">
+            <label>AWS Access Key ID</label>
+            <input type="text" id="awsAccessKeyId" placeholder="AKIAXXXXXXXXXXXXXXXX" />
+          </div>
+          <div class="form-group">
+            <label>AWS Region</label>
+            <input type="text" id="awsRegion" placeholder="us-east-1" value="us-east-1" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>AWS Secret Access Key</label>
+          <input type="password" id="awsSecretAccessKey" placeholder="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" />
+        </div>
+      </div>
+
+      <div class="form-row cols-2">
+        <div class="form-group">
+          <label>From Name</label>
+          <input type="text" id="smtpFromName" placeholder="Your Name or Company" />
+        </div>
+        <div class="form-group">
+          <label>From Email</label>
+          <input type="email" id="smtpFromEmail" placeholder="noreply@yourdomain.com" />
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;margin-top:8px">
+        <button class="btn btn-primary" onclick="testSMTP()" id="testSmtpBtn">
+          🔌 Test Connection
+        </button>
+        <button class="btn btn-success" onclick="saveSMTPConfig()">
+          💾 Save Config
+        </button>
+      </div>
+
+      <div id="smtpTestResult" style="margin-top:16px"></div>
+    </div>
+
+    <div class="card">
+      <h3>ℹ️ Setup Instructions</h3>
+      <div id="smtpInstructions" style="font-size:13px;color:var(--muted);line-height:1.8">
+        Select a preset above to see setup instructions.
+      </div>
+    </div>
+  </div>
+
+  <!-- ════ PAGE: BULK SEND ════ -->
+  <div class="page" id="page-bulk-send">
+    <div class="page-header">
+      <h2>📨 Bulk Email Sender</h2>
+      <p>Send personalized emails to your list · 3 concurrent · up to 5,000/day</p>
+    </div>
+
+    <div class="card">
+      <h3>📬 Recipients</h3>
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab(this,'send-tab-paste')">Paste List</div>
+        <div class="tab" onclick="switchTab(this,'send-tab-validated')">Use Validated Results</div>
+      </div>
+      <div id="send-tab-paste">
+        <div class="form-group">
+          <label>Email List (one per line — format: email,name or just email)</label>
+          <textarea id="sendEmails" placeholder="john@example.com,John Doe&#10;jane@company.com,Jane Smith&#10;info@business.org" style="min-height:140px"></textarea>
+        </div>
+      </div>
+      <div id="send-tab-validated" style="display:none">
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:16px;font-size:13px;color:var(--muted)">
+          <span id="validatedForSend">No validated emails available. Run bulk validation first.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>✏️ Email Template</h3>
+      <div class="form-group">
+        <label>Subject Line</label>
+        <input type="text" id="emailSubject" placeholder="Hello {{name}}, check this out!" />
+      </div>
+      <div class="form-group">
+        <label>Personalization Variables</label>
+        <div class="template-vars">
+          <span class="var-chip" onclick="insertVar('{{name}}')">{{name}}</span>
+          <span class="var-chip" onclick="insertVar('{{first_name}}')">{{first_name}}</span>
+          <span class="var-chip" onclick="insertVar('{{email}}')">{{email}}</span>
+          <span class="var-chip" onclick="insertVar('{{company}}')">{{company}}</span>
+          <span class="var-chip" onclick="insertVar('{{date}}')">{{date}}</span>
+          <span class="var-chip" onclick="insertVar('{{unsubscribe_link}}')">{{unsubscribe_link}}</span>
+        </div>
+      </div>
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab(this,'tmpl-html')">HTML</div>
+        <div class="tab" onclick="switchTab(this,'tmpl-plain')">Plain Text</div>
+      </div>
+      <div id="tmpl-html">
+        <div class="form-group">
+          <label>HTML Body</label>
+          <textarea id="emailHtml" style="min-height:200px;font-family:monospace;font-size:12px" placeholder="<h1>Hi {{name}}!</h1>&#10;<p>Your message here.</p>&#10;<p><a href='{{unsubscribe_link}}'>Unsubscribe</a></p>"></textarea>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="loadSampleTemplate()">Load Sample Template</button>
+      </div>
+      <div id="tmpl-plain" style="display:none">
+        <div class="form-group">
+          <label>Plain Text Body</label>
+          <textarea id="emailText" style="min-height:160px" placeholder="Hi {{name}},&#10;&#10;Your message here.&#10;&#10;Unsubscribe: {{unsubscribe_link}}"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>⚙️ Send Settings</h3>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px">
+        <div style="flex:1;min-width:200px">
+          <label>Reply-To Email (optional)</label>
+          <input type="email" id="replyTo" placeholder="replies@yourdomain.com" />
+        </div>
+        <div style="flex:1;min-width:200px">
+          <label>From Name Override</label>
+          <input type="text" id="fromNameOverride" placeholder="Leave blank to use SMTP config" />
+        </div>
+      </div>
+      <div style="background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);border-radius:8px;padding:12px 16px;font-size:12px;color:var(--muted);margin-bottom:16px">
+        ⚡ Sends <strong style="color:var(--accent)">3 emails concurrently</strong> per batch with a 1-second delay between batches for optimal deliverability and server safety.
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-success" onclick="startBulkSend()" id="startSendBtn">
+          🚀 Start Sending
+        </button>
+        <div id="quotaDisplay" style="display:none"></div>
+      </div>
+    </div>
+
+    <div id="sendProgress" style="display:none">
+      <div class="card">
+        <h3>📤 Sending in Progress</h3>
+        <div class="progress-wrap">
+          <div class="progress-label">
+            <span id="sendProgressText">0 / 0 sent</span>
+            <span id="sendProgressPct">0%</span>
+          </div>
+          <div class="progress-bar-outer">
+            <div class="progress-bar-inner" id="sendProgressBar" style="width:0%;background:linear-gradient(90deg,var(--green),var(--accent))"></div>
+          </div>
+        </div>
+        <div id="sendLiveStats" style="display:flex;gap:20px;font-size:12px;margin-top:8px;color:var(--muted)"></div>
+      </div>
+    </div>
+
+    <div id="sendResults" style="display:none">
+      <div class="stats-row" id="sendStats"></div>
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+          <h3>Send Report</h3>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-ghost btn-sm" onclick="downloadSendResults('all')">⬇ All</button>
+            <button class="btn btn-ghost btn-sm" onclick="downloadSendResults('sent')" style="color:var(--green)">✅ Sent</button>
+            <button class="btn btn-ghost btn-sm" onclick="downloadSendResults('failed')" style="color:var(--red)">❌ Failed</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Email</th><th>Status</th><th>Message ID</th><th>Timestamp</th></tr>
+            </thead>
+            <tbody id="sendResultsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════ PAGE: CAMPAIGN (2 LAKH / 24-HOUR SPREAD) ════ -->
+  <div class="page" id="page-campaign">
+    <div class="page-header">
+      <h2>🚀 Bulk Campaign (Large Lists)</h2>
+      <p>Upload up to 2 lakh+ contacts · validates in background · spreads sends evenly across 24 hours · skips duplicates & already-sent automatically</p>
+    </div>
+
+    <!-- Step 1: Upload -->
+    <div class="card">
+      <h3>1️⃣ Upload Contact List</h3>
+      <div class="file-drop" id="campaignDropZone" onclick="document.getElementById('campaignFileInput').click()">
+        <div class="icon">📁</div>
+        <p>Click to upload or drag & drop your .xlsx / .csv file</p>
+        <small>Any column named "email" is auto-detected · duplicates removed automatically</small>
+      </div>
+      <input type="file" id="campaignFileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleCampaignFile(event)" />
+      <div id="campaignUploadStatus" style="display:none;margin-top:14px;font-size:13px;color:var(--muted)"></div>
+      <div class="progress-wrap" id="campaignUploadProgressWrap" style="display:none">
+        <div class="progress-label">
+          <span id="campaignUploadProgressText">Validating…</span>
+          <span id="campaignUploadProgressPct">0%</span>
+        </div>
+        <div class="progress-bar-outer">
+          <div class="progress-bar-inner" id="campaignUploadProgressBar" style="width:0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 2: Status / counts -->
+    <div class="card" id="campaignStatsCard" style="display:none">
+      <h3>2️⃣ Contact List Status</h3>
+      <div class="stats-row" id="campaignStats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:16px"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" onclick="downloadValidationReport()">⬇ Download Valid/Invalid Report (Excel)</button>
+        <button class="btn btn-ghost btn-sm" onclick="refreshCampaignStatus()">🔄 Refresh Status</button>
+      </div>
+      <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);border-radius:8px;padding:12px 16px;font-size:12px;color:var(--muted);margin-top:14px">
+        💡 Send the Excel report to your client to confirm before starting the campaign. Only emails marked <strong style="color:var(--green)">Valid</strong> will receive mail.
+      </div>
+    </div>
+
+    <!-- Step 3: Template -->
+    <div class="card">
+      <h3>3️⃣ Email Template</h3>
+      <div class="form-group">
+        <label>Subject Line</label>
+        <input type="text" id="campaignSubject" placeholder="Hello, check this out!" />
+      </div>
+      <div class="form-group">
+        <label>HTML Body</label>
+        <textarea id="campaignHtml" style="min-height:160px;font-family:monospace;font-size:12px" placeholder="<h1>Hello!</h1>&#10;<p>Your message here.</p>"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Reply-To Email (optional)</label>
+        <input type="email" id="campaignReplyTo" placeholder="replies@yourdomain.com" />
+      </div>
+    </div>
+
+    <!-- Step 4: Daily limit + start/stop -->
+    <div class="card">
+      <h3>4️⃣ Daily Limit & Schedule</h3>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px">
+        <div style="flex:1;min-width:180px">
+          <label>Emails per day</label>
+          <input type="number" id="campaignDailyLimit" value="3000" min="1" />
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="updateDailyLimit()">Update Limit</button>
+      </div>
+      <div style="background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);border-radius:8px;padding:12px 16px;font-size:12px;color:var(--muted);margin-bottom:16px">
+        ⏱ Sends are automatically spread across <strong style="color:var(--accent)">24 hours</strong> in small batches (a cron job runs every few minutes). Already-sent contacts are always skipped — safe to re-upload an updated list anytime.
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-success" onclick="startCampaign()" id="campaignStartBtn">▶ Start Campaign</button>
+        <button class="btn btn-danger" onclick="stopCampaign()" id="campaignStopBtn">⏸ Stop Campaign</button>
+        <button class="btn btn-ghost btn-sm" onclick="runSlotNow()">⚡ Send a Batch Now (test)</button>
+      </div>
+      <div id="campaignRunState" style="margin-top:12px;font-size:13px;color:var(--muted)"></div>
+    </div>
+
+    <!-- Step 5: Send report -->
+    <div class="card">
+      <h3>5️⃣ Send Report</h3>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:14px">Every send attempt — email, status, timing, and skip/fail reason. Download anytime to share with your client.</p>
+      <button class="btn btn-ghost btn-sm" onclick="downloadSendReport()">⬇ Download Send Report (Excel)</button>
+    </div>
+  </div>
+
+  <!-- ════ PAGE: ACTIVITY LOG ════ -->
+  <div class="page" id="page-activity-log">
+    <div class="page-header">
+      <h2>📊 Activity Log</h2>
+      <p>All validation and send operations</p>
+    </div>
+    <div class="card">
+      <div style="display:flex;gap:10px;margin-bottom:16px">
+        <button class="btn btn-ghost btn-sm" onclick="loadLogs()">🔄 Refresh</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearLogsDisplay()">🗑 Clear View</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Time</th><th>Level</th><th>Message</th><th>Details</th></tr></thead>
+          <tbody id="logBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<!-- Toast container -->
+<div id="toastContainer"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+const state = {
+  currentJobId: null,
+  sendJobId: null,
+  smtpPresets: [],
+  savedSMTP: JSON.parse(localStorage.getItem('smtpConfig') || 'null'),
+  validatedResults: [],
+  pollInterval: null,
+  sendPollInterval: null
+};
+
+// ── API helpers ────────────────────────────────────────────────────────────
+const API_BASE = (window.location.protocol === 'file:' || !window.location.host) ? 'http://localhost:3000' : '';
+
+async function api(path, method = 'GET', body = null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(API_BASE + '/api' + path, opts);
+  return res.json();
+}
+
+async function apiForm(path, formData) {
+  const res = await fetch(API_BASE + '/api' + path, { method: 'POST', body: formData });
+  return res.json();
+}
+
+// ── Navigation ─────────────────────────────────────────────────────────────
+function showPage(pageId) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + pageId).classList.add('active');
+  document.querySelector(`[data-page="${pageId}"]`).classList.add('active');
+  if (pageId === 'activity-log') loadLogs();
+  if (pageId === 'bulk-send') updateQuotaDisplay();
+  if (pageId === 'campaign') refreshCampaignStatus();
+}
+
+// ── Tabs ───────────────────────────────────────────────────────────────────
+function switchTab(el, targetId) {
+  const parent = el.parentElement;
+  parent.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  // Hide siblings
+  const grandParent = parent.parentElement;
+  const tabs = grandParent.querySelectorAll(`[id^="${targetId.split('-')[0]}-"]`);
+  // Show only matching
+  const siblings = Array.from(grandParent.children).filter(c => c.id && !c.classList.contains('tabs'));
+  siblings.forEach(s => s.style.display = 'none');
+  const target = document.getElementById(targetId);
+  if (target) target.style.display = 'block';
+}
+
+// ── Toggles ────────────────────────────────────────────────────────────────
+function toggleOpt(el) { el.classList.toggle('on'); }
+
+// ── Toast ──────────────────────────────────────────────────────────────────
+function toast(msg, type = 'info', duration = 4000) {
+  const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+  const div = document.createElement('div');
+  div.className = `toast ${type}`;
+  div.innerHTML = `<span>${icons[type]}</span><span>${msg}</span>`;
+  document.getElementById('toastContainer').appendChild(div);
+  setTimeout(() => div.remove(), duration);
+}
+
+// ── Quota ──────────────────────────────────────────────────────────────────
+async function updateQuota() {
+  try {
+    const q = await api('/quota');
+    document.getElementById('quotaUsed').textContent = q.sent;
+    document.getElementById('quotaMax').textContent = q.max;
+    document.getElementById('quotaFill').style.width = q.percentUsed + '%';
+  } catch {}
+}
+
+function updateQuotaDisplay() {
+  api('/quota').then(q => {
+    document.getElementById('quotaDisplay').innerHTML =
+      `<span>Daily quota: <strong style="color:var(--text)">${q.remaining}</strong> remaining of ${q.max}</span>`;
+  }).catch(() => {});
+}
+
+// ── Single Validate ────────────────────────────────────────────────────────
+async function validateSingle() {
+  const email = document.getElementById('singleEmail').value.trim();
+  if (!email) return toast('Enter an email address', 'error');
+
+  const btn = document.getElementById('singleBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin">⟳</span> Validating...';
+
+  const checkSmtp = document.getElementById('toggleSmtp').classList.contains('on');
+  const checkDisposable = document.getElementById('toggleDisposable').classList.contains('on');
+  const checkRoleBased = document.getElementById('toggleRoleBased').classList.contains('on');
+
+  try {
+    const result = await api('/validate/single', 'POST', { email, checkSmtp, checkDisposable, checkRoleBased });
+    renderSingleResult(result);
+    updateQuota();
+  } catch (err) {
+    toast('Validation failed: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span>🔍</span> Validate';
+  }
+}
+
+function renderSingleResult(r) {
+  const scoreColor = r.score >= 80 ? 'var(--green)' : r.score >= 50 ? 'var(--yellow)' : 'var(--red)';
+  const statusBadge = `<span class="badge badge-${r.status}">${statusIcon(r.status)} ${r.status}</span>`;
+
+  const checks = [
+    { label: 'Syntax', passed: r.checks.syntax.passed, reason: r.checks.syntax.reason },
+    { label: 'Domain / MX', passed: r.checks.domain.passed, reason: r.checks.domain.reason },
+    { label: 'Disposable', passed: r.checks.disposable.passed, reason: r.checks.disposable.reason },
+    { label: 'Role-Based', passed: r.checks.roleBased.passed, reason: r.checks.roleBased.reason },
+    { label: 'SMTP Ping', passed: r.checks.smtp.passed, reason: r.checks.smtp.reason }
+  ];
+
+  const mxHtml = r.checks.domain.mxRecords?.length
+    ? `<div class="mx-list">${r.checks.domain.mxRecords.map(m => `<div class="mx-item"><span>${m.exchange}</span><span>Priority ${m.priority}</span></div>`).join('')}</div>`
+    : '';
+
+  const suggestHtml = r.suggestions?.length
+    ? `<div class="suggestions">${r.suggestions.map(s => `<div class="suggestion">💡 ${s}</div>`).join('')}</div>`
+    : '';
+
+  document.getElementById('singleResult').innerHTML = `
+    <div class="result-card">
+      <div class="result-header">
+        <div class="score-circle" style="color:${scoreColor};border-color:${scoreColor}">
+          ${r.score}<small>/100</small>
+        </div>
+        <div class="result-info">
+          <div class="result-email">${escHtml(r.email)}</div>
+          <div style="margin-top:6px">${statusBadge}</div>
+          <div class="result-time">Validated in ${r.responseTimeMs}ms</div>
+        </div>
+      </div>
+      <div class="checks-grid">
+        ${checks.map(c => `
+          <div class="check-item">
+            <div class="check-icon">${c.passed ? '✅' : '❌'}</div>
+            <div>
+              <div class="check-label">${c.label}</div>
+              <div class="check-value">${c.passed ? 'Passed' : 'Failed'}</div>
+              <div class="check-detail">${escHtml(c.reason)}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      ${mxHtml}
+      ${suggestHtml}
+    </div>
+  `;
+}
+
+// ── Bulk Validate ──────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('bulkEmails').addEventListener('input', function() {
+    const lines = this.value.split('\n').filter(l => l.trim().includes('@'));
+    document.getElementById('emailCount').textContent = lines.length ? `${lines.length} email${lines.length > 1 ? 's' : ''} detected` : '';
+  });
+});
+
+function loadSampleEmails() {
+  document.getElementById('bulkEmails').value = [
+    'john.doe@gmail.com',
+    'invalid-email',
+    'test@disposable.mailinator.com',
+    'contact@microsoft.com',
+    'user@nonexistentdomain12345.com',
+    'hello@yahoo.com',
+    'noreply@company.com',
+    'admin@github.com'
+  ].join('\n');
+  document.getElementById('bulkEmails').dispatchEvent(new Event('input'));
+}
+
+async function startBulkValidation() {
+  const raw = document.getElementById('bulkEmails').value;
+  const emails = raw.split('\n').map(e => e.trim()).filter(e => e.includes('@'));
+  if (!emails.length) return toast('Enter at least one email', 'error');
+
+  const checkSmtp = document.getElementById('bulkToggleSmtp').classList.contains('on');
+  const checkDisposable = document.getElementById('bulkToggleDisposable').classList.contains('on');
+
+  document.getElementById('bulkResults').style.display = 'none';
+  document.getElementById('bulkProgress').style.display = 'block';
+
+  try {
+    const res = await api('/validate/bulk', 'POST', { emails, checkSmtp, checkDisposable });
+    if (res.error) return toast(res.error, 'error');
+    state.currentJobId = res.jobId;
+    pollJob(res.jobId, 'validation');
+    toast(`Validating ${emails.length} emails...`, 'info');
+  } catch (err) {
+    toast('Error: ' + err.message, 'error');
+  }
+}
+
+let selectedFile = null;
+function handleFileSelect(e) { selectedFile = e.target.files[0]; showFileInfo(); }
+function handleFileDrop(e) {
+  e.preventDefault();
+  document.getElementById('fileDrop').classList.remove('drag-over');
+  selectedFile = e.dataTransfer.files[0];
+  showFileInfo();
+}
+function showFileInfo() {
+  if (!selectedFile) return;
+  document.getElementById('fileInfo').textContent = `Selected: ${selectedFile.name} (${(selectedFile.size / 1024).toFixed(1)} KB)`;
+  document.getElementById('uploadValidateBtn').disabled = false;
+}
+
+async function startUploadValidation() {
+  if (!selectedFile) return toast('Select a file first', 'error');
+  
+  const checkSmtp = document.getElementById('bulkToggleSmtp').classList.contains('on');
+  const checkDisposable = document.getElementById('bulkToggleDisposable').classList.contains('on');
+
+  const form = new FormData();
+  form.append('file', selectedFile);
+  form.append('checkSmtp', String(checkSmtp));
+  form.append('checkDisposable', String(checkDisposable));
+
+  document.getElementById('bulkResults').style.display = 'none';
+  document.getElementById('bulkProgress').style.display = 'block';
+
+  try {
+    const res = await apiForm('/validate/upload', form);
+    if (res.error) return toast(res.error, 'error');
+    state.currentJobId = res.jobId;
+    pollJob(res.jobId, 'validation');
+    toast(`Processing file: ${selectedFile.name}`, 'info');
+  } catch (err) {
+    toast('Error: ' + err.message, 'error');
+  }
+}
+
+function pollJob(jobId, type) {
+  if (state.pollInterval) clearInterval(state.pollInterval);
+  state.pollInterval = setInterval(async () => {
+    try {
+      const job = await api(`/jobs/${jobId}`);
+      updateProgress(job, type);
+      if (job.status === 'completed') {
+        clearInterval(state.pollInterval);
+        if (type === 'validation') showBulkResults(job);
+        toast('Validation complete!', 'success');
+        updateQuota();
+      } else if (job.status === 'failed') {
+        clearInterval(state.pollInterval);
+        toast('Job failed: ' + job.error, 'error');
+        document.getElementById('bulkProgress').style.display = 'none';
+      }
+    } catch {}
+  }, 800);
+}
+
+function updateProgress(job, type) {
+  const pct = job.progress || 0;
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressPct').textContent = pct + '%';
+  document.getElementById('progressText').textContent = `${job.completed} / ${job.total} validated`;
+  const eta = job.elapsedMs && job.completed ? Math.round(((job.total - job.completed) / job.completed) * job.elapsedMs / 1000) : '';
+  document.getElementById('progressEta').textContent = eta ? `ETA: ~${eta}s remaining` : '';
+}
+
+function showBulkResults(job) {
+  document.getElementById('bulkProgress').style.display = 'none';
+  document.getElementById('bulkResults').style.display = 'block';
+  state.validatedResults = job.results || [];
+
+  const s = job.summary || {};
+  document.getElementById('bulkStats').innerHTML = [
+    { v: s.total, l: 'Total', c: '' },
+    { v: s.valid, l: 'Valid', c: 'color:var(--green)' },
+    { v: s.invalid, l: 'Invalid', c: 'color:var(--red)' },
+    { v: s.risky, l: 'Risky', c: 'color:var(--yellow)' }
+  ].map(({ v, l, c }) => `<div class="stat-card"><div class="stat-value" style="${c}">${v || 0}</div><div class="stat-label">${l}</div></div>`).join('');
+
+  const tbody = document.getElementById('resultsBody');
+  tbody.innerHTML = job.results.slice(0, 200).map(r => `
+    <tr>
+      <td title="${escHtml(r.email)}">${escHtml(r.email)}</td>
+      <td><span class="badge badge-${r.status}">${statusIcon(r.status)} ${r.status}</span></td>
+      <td><span style="color:${r.score >= 80 ? 'var(--green)' : r.score >= 50 ? 'var(--yellow)' : 'var(--red)'};font-weight:600">${r.score}</span></td>
+      <td>${r.checks.syntax.passed ? '✅' : '❌'}</td>
+      <td>${r.checks.domain.passed ? '✅' : '❌'}</td>
+      <td>${r.checks.smtp.passed ? '✅' : r.checks.smtp.reason === 'SMTP check skipped' ? '⏭' : '❌'}</td>
+      <td>${r.responseTimeMs}ms</td>
+    </tr>
+  `).join('');
+
+  if (job.results.length > 200) {
+    tbody.innerHTML += `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:16px">Showing 200 of ${job.results.length} — download CSV for full results</td></tr>`;
+  }
+
+  // Update send page
+  const validEmails = job.results.filter(r => r.status === 'valid');
+  const allSyntaxValid = job.results.filter(r => r.checks.syntax.passed);
+  document.getElementById('validatedForSend').innerHTML =
+    `<strong style="color:var(--text)">${validEmails.length} valid</strong> / ` +
+    `<strong style="color:var(--text)">${allSyntaxValid.length} syntax-passed</strong> emails ready to send.<br>` +
+    `<a href="#" onclick="useValidatedForSend(false)" style="color:var(--accent);margin-right:16px">Use Valid Only →</a>` +
+    `<a href="#" onclick="useValidatedForSend(true)" style="color:var(--accent)">Use All Syntax-Passed →</a>`;
+}
+
+function useValidatedForSend(all = false) {
+  const filtered = all 
+    ? state.validatedResults.filter(r => r.checks.syntax.passed)
+    : state.validatedResults.filter(r => r.status === 'valid');
+  document.getElementById('sendEmails').value = filtered.map(r => r.email).join('\n');
+  showPage('bulk-send');
+  toast(`Loaded ${filtered.length} emails for sending`, 'success');
+}
+
+function downloadResults(filter) {
+  if (!state.currentJobId) return;
+  window.open(`${API_BASE}/api/jobs/${state.currentJobId}/download?filter=${filter === 'all' ? '' : filter}`, '_blank');
+}
+
+// ── SMTP Config ────────────────────────────────────────────────────────────
+async function loadPresets() {
+  try {
+    state.smtpPresets = await api('/smtp/presets');
+    const container = document.getElementById('smtpPresets');
+    container.innerHTML = state.smtpPresets.map(p => `
+      <div class="preset-btn" onclick="applyPreset('${p.id}')" id="preset-${p.id}">${p.name}</div>
+    `).join('');
+  } catch {}
+}
+
+function toggleProviderFields() {
+  const provider = document.getElementById('mailerProvider').value;
+  const smtpGroup = document.getElementById('smtpFieldsGroup');
+  const sgGroup = document.getElementById('sendgridFieldsGroup');
+  const sesGroup = document.getElementById('sesFieldsGroup');
+  
+  smtpGroup.style.display = provider === 'smtp' ? 'block' : 'none';
+  sgGroup.style.display = provider === 'sendgrid' ? 'block' : 'none';
+  sesGroup.style.display = provider === 'ses' ? 'block' : 'none';
+}
+
+function applyPreset(id) {
+  const preset = state.smtpPresets.find(p => p.id === id);
+  if (!preset) return;
+  
+  const providerSelect = document.getElementById('mailerProvider');
+  if (preset.provider === 'sendgrid') {
+    providerSelect.value = 'sendgrid';
+  } else if (preset.provider === 'ses') {
+    providerSelect.value = 'ses';
+  } else {
+    providerSelect.value = 'smtp';
+    document.getElementById('smtpHost').value = preset.host || '';
+    document.getElementById('smtpPort').value = preset.port || 587;
+    document.getElementById('smtpSecure').value = String(preset.secure || false);
+  }
+  toggleProviderFields();
+  
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('preset-' + id).classList.add('active');
+
+  const instructions = {
+    gmail: `<strong>Gmail Setup:</strong><br>
+    1. Enable 2-Step Verification in your Google Account<br>
+    2. Go to <a href="https://myaccount.google.com/apppasswords" target="_blank" style="color:var(--accent)">Google App Passwords</a><br>
+    3. Create an app password for "Mail"<br>
+    4. Use that 16-character password here (not your Gmail password)`,
+    outlook: `<strong>Outlook/Hotmail Setup:</strong><br>
+    1. Use your full Outlook email as the username<br>
+    2. Use your regular Outlook password<br>
+    3. If 2FA enabled, create an app password at account.microsoft.com`,
+    yahoo: `<strong>Yahoo Mail Setup:</strong><br>
+    1. Go to Yahoo Account Security settings<br>
+    2. Enable "Allow apps that use less secure sign-in" or generate App Password<br>
+    3. Use the App Password here`,
+    sendgrid: `<strong>SendGrid Setup:</strong><br>
+    1. Create a free account at sendgrid.com<br>
+    2. Go to Settings → API Keys → Create API Key<br>
+    3. Use <code style="color:var(--accent)">apikey</code> as the username<br>
+    4. Use your API key as the password`,
+    mailgun: `<strong>Mailgun Setup:</strong><br>
+    1. Sign up at mailgun.com<br>
+    2. Add and verify your domain<br>
+    3. Get SMTP credentials from Sending → Domain Settings`,
+    'ses-api': `<strong>Amazon SES API Setup:</strong><br>
+    1. Go to AWS IAM Console and create a user with AmazonSESFullAccess permissions<br>
+    2. Create Access Key ID and Secret Access Key for this user<br>
+    3. Verify your sender domain/email in Amazon SES Console<br>
+    4. Paste the credentials here or in .env`,
+    ses: `<strong>Amazon SES SMTP Setup:</strong><br>
+    1. Verify your sender email/domain in SES console<br>
+    2. Go to SES → SMTP Settings → Create SMTP credentials<br>
+    3. Note: SES SMTP credentials are different from raw IAM Access Keys`,
+    zoho: `<strong>Zoho Mail Setup:</strong><br>
+    1. Use your full Zoho email as username<br>
+    2. Use your Zoho password (or App Password if 2FA is on)`,
+    office365: `<strong>Office 365 Setup:</strong><br>
+    1. Use your full Microsoft 365 email<br>
+    2. Use your Microsoft 365 password or App Password`
+  };
+
+  document.getElementById('smtpInstructions').innerHTML = instructions[id] || `Use your ${preset.name} credentials.`;
+}
+
+async function testSMTP() {
+  const config = getSMTPFormValues();
+  if (config.provider === 'smtp') {
+    if (!config.host || !config.user || !config.pass) {
+      return toast('Fill in host, username, and password', 'error');
+    }
+  } else if (config.provider === 'sendgrid') {
+    if (!config.apiKey) {
+      return toast('Fill in SendGrid API key', 'error');
+    }
+  } else if (config.provider === 'ses') {
+    if (!config.awsAccessKeyId || !config.awsSecretAccessKey) {
+      return toast('Fill in AWS Access Key ID and Secret Key', 'error');
+    }
+  }
+
+  const btn = document.getElementById('testSmtpBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin">⟳</span> Testing...';
+
+  try {
+    const result = await api('/smtp/test', 'POST', config);
+    const div = document.getElementById('smtpTestResult');
+    if (result.success) {
+      div.innerHTML = `<div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);border-radius:8px;padding:14px;color:var(--green);font-size:13px">✅ ${result.message}</div>`;
+      toast('Connection tested successfully!', 'success');
+    } else {
+      div.innerHTML = `<div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:8px;padding:14px;color:var(--red);font-size:13px">❌ ${result.message}</div>`;
+      toast('Connection test failed', 'error');
+    }
+  } catch (err) {
+    toast('Test failed: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '🔌 Test Connection';
+  }
+}
+
+function saveSMTPConfig() {
+  const config = getSMTPFormValues();
+  localStorage.setItem('smtpConfig', JSON.stringify(config));
+  state.savedSMTP = config;
+  toast('Configuration saved!', 'success');
+}
+
+function getSMTPFormValues() {
+  return {
+    provider: document.getElementById('mailerProvider').value,
+    host: document.getElementById('smtpHost').value.trim(),
+    port: parseInt(document.getElementById('smtpPort').value) || 587,
+    secure: document.getElementById('smtpSecure').value === 'true',
+    user: document.getElementById('smtpUser').value.trim(),
+    pass: document.getElementById('smtpPass').value,
+    apiKey: document.getElementById('sendgridApiKey').value.trim(),
+    awsAccessKeyId: document.getElementById('awsAccessKeyId').value.trim(),
+    awsSecretAccessKey: document.getElementById('awsSecretAccessKey').value,
+    awsRegion: document.getElementById('awsRegion').value.trim(),
+    fromName: document.getElementById('smtpFromName').value.trim(),
+    fromEmail: document.getElementById('smtpFromEmail').value.trim()
+  };
+}
+
+function loadSavedSMTP() {
+  const cfg = state.savedSMTP;
+  if (!cfg) return;
+  document.getElementById('mailerProvider').value = cfg.provider || 'smtp';
+  toggleProviderFields();
+  
+  document.getElementById('smtpHost').value = cfg.host || '';
+  document.getElementById('smtpPort').value = cfg.port || 587;
+  document.getElementById('smtpSecure').value = String(cfg.secure || false);
+  document.getElementById('smtpUser').value = cfg.user || '';
+  document.getElementById('smtpPass').value = cfg.pass || '';
+  document.getElementById('sendgridApiKey').value = cfg.apiKey || '';
+  document.getElementById('awsAccessKeyId').value = cfg.awsAccessKeyId || '';
+  document.getElementById('awsSecretAccessKey').value = cfg.awsSecretAccessKey || '';
+  document.getElementById('awsRegion').value = cfg.awsRegion || 'us-east-1';
+  document.getElementById('smtpFromName').value = cfg.fromName || '';
+  document.getElementById('smtpFromEmail').value = cfg.fromEmail || '';
+}
+
+// ── Bulk Send ──────────────────────────────────────────────────────────────
+function loadSampleTemplate() {
+  document.getElementById('emailSubject').value = 'Hello {{first_name}}, a message for you!';
+  document.getElementById('emailHtml').value = `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px">
+  <h1 style="color:#3b82f6">Hi {{first_name}}! 👋</h1>
+  <p style="color:#64748b;line-height:1.6">
+    We're reaching out to share some exciting news with you.
+    Thank you for being part of our community, {{name}}.
+  </p>
+  <a href="#" style="display:inline-block;background:#3b82f6;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;margin:16px 0">
+    Learn More →
+  </a>
+  <p style="font-size:12px;color:#94a3b8;margin-top:24px">
+    Sent to {{email}} | 
+    <a href="{{unsubscribe_link}}" style="color:#94a3b8">Unsubscribe</a>
+  </p>
+</div>`;
+}
+
+function insertVar(varStr) {
+  const target = document.getElementById('emailHtml');
+  const pos = target.selectionStart;
+  const val = target.value;
+  target.value = val.slice(0, pos) + varStr + val.slice(pos);
+  target.selectionStart = target.selectionEnd = pos + varStr.length;
+  target.focus();
+}
+
+function parseRecipientsInput(raw) {
+  return raw.split('\n')
+    .map(line => line.trim())
+    .filter(line => line.includes('@'))
+    .map(line => {
+      const parts = line.split(',');
+      return {
+        email: parts[0].trim(),
+        name: parts[1]?.trim() || parts[0].split('@')[0]
+      };
+    });
+}
+
+async function startBulkSend() {
+  const rawEmails = document.getElementById('sendEmails').value;
+  const recipients = parseRecipientsInput(rawEmails);
+
+  if (!recipients.length) return toast('Enter at least one recipient', 'error');
+
+  const smtp = state.savedSMTP;
+  if (!smtp || (smtp.provider === 'smtp' && (!smtp.host || !smtp.user || !smtp.pass)) || (smtp.provider === 'sendgrid' && !smtp.apiKey)) {
+    toast('Configure and save settings first!', 'error');
+    showPage('smtp-config');
+    return;
+  }
+
+  const isHtmlActive = document.getElementById('tmpl-html').style.display !== 'none';
+  const subject = document.getElementById('emailSubject').value.trim();
+  const html = isHtmlActive ? document.getElementById('emailHtml').value.trim() : '';
+  const text = document.getElementById('emailText').value.trim();
+
+  if (!subject) return toast('Enter an email subject', 'error');
+  if (isHtmlActive && !html) return toast('Enter HTML email body', 'error');
+  if (!isHtmlActive && !text) return toast('Enter plain text email body', 'error');
+
+  const fromName = document.getElementById('fromNameOverride').value.trim() || smtp.fromName;
+  const replyTo = document.getElementById('replyTo').value.trim();
+
+  document.getElementById('sendResults').style.display = 'none';
+  document.getElementById('sendProgress').style.display = 'block';
+  document.getElementById('startSendBtn').disabled = true;
+
+  try {
+    const res = await api('/email/send-bulk', 'POST', {
+      recipients,
+      template: { subject, html, text, replyTo, fromName },
+      smtp: { ...smtp, fromName }
+    });
+
+    if (res.error) {
+      toast(res.error, 'error');
+      document.getElementById('sendProgress').style.display = 'none';
+      document.getElementById('startSendBtn').disabled = false;
+      return;
+    }
+
+    state.sendJobId = res.jobId;
+    pollSendJob(res.jobId);
+    toast(`Sending ${recipients.length} emails...`, 'info');
+  } catch (err) {
+    toast('Error: ' + err.message, 'error');
+    document.getElementById('sendProgress').style.display = 'none';
+    document.getElementById('startSendBtn').disabled = false;
+  }
+}
+
+function pollSendJob(jobId) {
+  if (state.sendPollInterval) clearInterval(state.sendPollInterval);
+  state.sendPollInterval = setInterval(async () => {
+    try {
+      const job = await api(`/jobs/${jobId}`);
+      const pct = job.progress || 0;
+      document.getElementById('sendProgressBar').style.width = pct + '%';
+      document.getElementById('sendProgressPct').textContent = pct + '%';
+      document.getElementById('sendProgressText').textContent = `${job.completed || 0} / ${job.total} sent`;
+      document.getElementById('sendLiveStats').innerHTML =
+        `<span style="color:var(--green)">✅ ${job.sent || 0} sent</span>` +
+        `<span style="color:var(--red)">❌ ${job.failed || 0} failed</span>`;
+
+      if (job.status === 'completed') {
+        clearInterval(state.sendPollInterval);
+        showSendResults(job);
+        updateQuota();
+        document.getElementById('startSendBtn').disabled = false;
+        toast(`Sending complete! ${job.sent || 0} sent, ${job.failed || 0} failed`, 'success');
+      } else if (job.status === 'failed') {
+        clearInterval(state.sendPollInterval);
+        toast('Send job failed: ' + job.error, 'error');
+        document.getElementById('sendProgress').style.display = 'none';
+        document.getElementById('startSendBtn').disabled = false;
+      }
+    } catch {}
+  }, 1000);
+}
+
+function showSendResults(job) {
+  document.getElementById('sendProgress').style.display = 'none';
+  document.getElementById('sendResults').style.display = 'block';
+
+  const s = job.summary || {};
+  document.getElementById('sendStats').innerHTML = [
+    { v: s.total || job.total, l: 'Total', c: '' },
+    { v: s.sent || job.sent || 0, l: 'Sent', c: 'color:var(--green)' },
+    { v: s.failed || job.failed || 0, l: 'Failed', c: 'color:var(--red)' },
+    { v: Math.round((s.durationMs || 0) / 1000) + 's', l: 'Duration', c: '' }
+  ].map(({ v, l, c }) => `<div class="stat-card"><div class="stat-value" style="${c}">${v}</div><div class="stat-label">${l}</div></div>`).join('');
+
+  const tbody = document.getElementById('sendResultsBody');
+  tbody.innerHTML = (job.results || []).slice(0, 100).map(r => `
+    <tr>
+      <td>${escHtml(r.email)}</td>
+      <td><span class="badge badge-${r.status === 'sent' ? 'valid' : 'invalid'}">${r.status === 'sent' ? '✅ Sent' : '❌ Failed'}</span></td>
+      <td style="font-family:monospace;font-size:11px;color:var(--muted)">${escHtml(r.messageId || r.error || '-')}</td>
+      <td style="color:var(--muted)">${new Date(r.timestamp).toLocaleTimeString()}</td>
+    </tr>
+  `).join('');
+}
+
+function downloadSendResults(filter) {
+  if (!state.sendJobId) return;
+  window.open(`${API_BASE}/api/jobs/${state.sendJobId}/download?filter=${filter === 'all' ? '' : filter}`, '_blank');
+}
+
+// ── Logs ───────────────────────────────────────────────────────────────────
+async function loadLogs() {
+  try {
+    const logs = await api('/logs');
+    const tbody = document.getElementById('logBody');
+    if (!logs.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px">No logs yet</td></tr>'; return; }
+    tbody.innerHTML = logs.map(l => `
+      <tr>
+        <td style="color:var(--muted);font-size:11px;white-space:nowrap">${new Date(l.timestamp).toLocaleString()}</td>
+        <td><span class="badge ${l.level === 'error' ? 'badge-invalid' : l.level === 'warn' ? 'badge-risky' : 'badge-valid'}">${l.level}</span></td>
+        <td>${escHtml(l.message)}</td>
+        <td style="font-size:11px;color:var(--muted)">${JSON.stringify(Object.fromEntries(Object.entries(l).filter(([k]) => !['timestamp','level','message'].includes(k)))).slice(0,80)}</td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    document.getElementById('logBody').innerHTML = '<tr><td colspan="4" style="color:var(--red)">Could not load logs</td></tr>';
+  }
+}
+function clearLogsDisplay() { document.getElementById('logBody').innerHTML = ''; }
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function statusIcon(s) { return { valid: '✅', invalid: '❌', risky: '⚠️', unknown: '❓' }[s] || ''; }
+function escHtml(str) { return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+async function checkServerConnection() {
+  try {
+    const res = await fetch(API_BASE + '/api/health');
+    if (!res.ok) throw new Error();
+    const warning = document.getElementById('serverWarning');
+    if (warning) warning.remove();
+  } catch (err) {
+    showServerWarning();
+  }
+}
+
+function showServerWarning() {
+  if (document.getElementById('serverWarning')) return;
+  const banner = document.createElement('div');
+  banner.id = 'serverWarning';
+  banner.style.cssText = `
+    background: rgba(239, 68, 68, 0.15);
+    border: 1px solid var(--red);
+    color: #ff6b6b;
+    padding: 16px;
+    border-radius: var(--radius);
+    margin-bottom: 20px;
+    font-size: 14px;
+    line-height: 1.5;
+    animation: fadeIn 0.3s ease;
+  `;
+  banner.innerHTML = `
+    <strong>⚠️ Backend Server Offline</strong><br>
+    The EmailPulse UI is running, but it cannot connect to the backend server. To fix this:<br>
+    1. Open your terminal (Command Prompt or PowerShell).<br>
+    2. Run: <code style="background: rgba(0,0,0,0.3); padding: 2px 6px; border-radius: 4px; font-family: monospace;">cd "C:\\Users\\odd info 3\\Desktop\\mail"</code><br>
+    3. Run: <code style="background: rgba(0,0,0,0.3); padding: 2px 6px; border-radius: 4px; font-family: monospace;">npm start</code><br>
+    4. Once started, open <a href="http://localhost:3000" style="color: var(--accent); text-decoration: underline;">http://localhost:3000</a> in your browser.
+  `;
+  const main = document.querySelector('.main');
+  if (main) {
+    main.insertBefore(banner, main.firstChild);
+  }
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  checkServerConnection();
+  await loadPresets();
+  loadSavedSMTP();
+  updateQuota();
+  setInterval(updateQuota, 30000);
+  setInterval(checkServerConnection, 5000);
+
+  // Fix tab switching for bulk validate tabs
+  document.querySelectorAll('#page-validate-bulk .tabs')[0]?.querySelectorAll('.tab').forEach((tab, i) => {
+    tab.addEventListener('click', function() {
+      ['tab-paste','tab-upload'].forEach((id,j) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = j === i ? 'block' : 'none';
+      });
+    });
+  });
+
+  // Fix tab switching for bulk send tabs
+  document.querySelectorAll('#page-bulk-send .tabs')[0]?.querySelectorAll('.tab').forEach((tab, i) => {
+    tab.addEventListener('click', function() {
+      ['send-tab-paste','send-tab-validated'].forEach((id,j) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = j === i ? 'block' : 'none';
+      });
+    });
+  });
+
+  // Fix tab switching for template tabs
+  document.querySelectorAll('#page-bulk-send .tabs')[1]?.querySelectorAll('.tab').forEach((tab, i) => {
+    tab.addEventListener('click', function() {
+      ['tmpl-html','tmpl-plain'].forEach((id,j) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = j === i ? 'block' : 'none';
+      });
+    });
+  });
+});
+
+// ── Campaign (2 lakh / 24-hour spread) ──────────────────────────────────────
+let campaignStatusPoll = null;
+
+function setupCampaignDropZone() {
+  const zone = document.getElementById('campaignDropZone');
+  if (!zone) return;
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    if (e.dataTransfer.files.length) {
+      document.getElementById('campaignFileInput').files = e.dataTransfer.files;
+      uploadCampaignFile(e.dataTransfer.files[0]);
+    }
+  });
+}
+
+function handleCampaignFile(event) {
+  const file = event.target.files[0];
+  if (file) uploadCampaignFile(file);
+}
+
+async function uploadCampaignFile(file) {
+  const statusEl = document.getElementById('campaignUploadStatus');
+  statusEl.style.display = 'block';
+  statusEl.textContent = `Uploading ${file.name}…`;
+
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await fetch(API_BASE + '/api/campaign/upload', { method: 'POST', body: formData });
+    const data = await res.json();
+
+    if (data.error) {
+      statusEl.textContent = '❌ ' + data.error;
+      statusEl.style.color = 'var(--red)';
+      return;
+    }
+
+    statusEl.textContent = '✅ ' + data.message;
+    statusEl.style.color = 'var(--muted)';
+    document.getElementById('campaignStatsCard').style.display = 'block';
+    document.getElementById('campaignUploadProgressWrap').style.display = 'block';
+
+    if (campaignStatusPoll) clearInterval(campaignStatusPoll);
+    campaignStatusPoll = setInterval(refreshCampaignStatus, 2000);
+    refreshCampaignStatus();
+  } catch (err) {
+    statusEl.textContent = '❌ Upload failed: ' + err.message;
+    statusEl.style.color = 'var(--red)';
+  }
+}
+
+async function refreshCampaignStatus() {
+  try {
+    const data = await api('/campaign/status');
+    document.getElementById('campaignStatsCard').style.display = 'block';
+
+    // Upload progress bar
+    const up = data.upload;
+    const progWrap = document.getElementById('campaignUploadProgressWrap');
+    if (up && up.status === 'running' && up.total > 0) {
+      progWrap.style.display = 'block';
+      const pct = Math.round((up.processed / up.total) * 100);
+      document.getElementById('campaignUploadProgressBar').style.width = pct + '%';
+      document.getElementById('campaignUploadProgressText').textContent = `Validating… ${up.processed} / ${up.total}`;
+      document.getElementById('campaignUploadProgressPct').textContent = pct + '%';
+    } else if (up && up.status === 'completed') {
+      progWrap.style.display = 'none';
+      if (campaignStatusPoll) { clearInterval(campaignStatusPoll); campaignStatusPoll = null; }
+    } else if (up && up.status === 'failed') {
+      progWrap.style.display = 'none';
+      if (campaignStatusPoll) { clearInterval(campaignStatusPoll); campaignStatusPoll = null; }
+      document.getElementById('campaignUploadStatus').textContent = '❌ Validation failed: ' + up.error;
+    }
+
+    // Stat cards
+    const c = data.contacts;
+    const q = data.quota;
+    document.getElementById('campaignStats').innerHTML = `
+      <div class="stat-card"><div class="stat-value">${c.total}</div><div class="stat-label">Total Uploaded</div></div>
+      <div class="stat-card"><div class="stat-value" style="color:var(--green)">${c.valid}</div><div class="stat-label">Valid</div></div>
+      <div class="stat-card"><div class="stat-value" style="color:var(--red)">${c.invalid}</div><div class="stat-label">Invalid</div></div>
+      <div class="stat-card"><div class="stat-value" style="color:var(--yellow)">${c.risky}</div><div class="stat-label">Risky</div></div>
+      <div class="stat-card"><div class="stat-value" style="color:var(--accent)">${c.sent}</div><div class="stat-label">Sent So Far</div></div>
+      <div class="stat-card"><div class="stat-value">${c.pending}</div><div class="stat-label">Pending</div></div>
+      <div class="stat-card"><div class="stat-value" style="color:var(--red)">${c.failed}</div><div class="stat-label">Failed</div></div>
+      <div class="stat-card"><div class="stat-value">${q.remainingToday} / ${q.dailyLimit}</div><div class="stat-label">Remaining Today</div></div>
+    `;
+
+    document.getElementById('campaignRunState').innerHTML = data.schedulerActive
+      ? `🟢 Campaign is <strong style="color:var(--green)">running</strong> — spreading sends across 24h (~${data.emailsPerSlot} emails every batch, ${data.slotsPerDay} batches/day)`
+      : `⚪ Campaign is <strong style="color:var(--muted)">stopped</strong>. Click "Start Campaign" to begin sending.`;
+
+  } catch (err) {
+    console.error('Failed to refresh campaign status', err);
+  }
+}
+
+async function downloadValidationReport() {
+  window.open(API_BASE + '/api/campaign/validation-report', '_blank');
+}
+
+async function downloadSendReport() {
+  window.open(API_BASE + '/api/campaign/send-report', '_blank');
+}
+
+async function startCampaign() {
+  const subject = document.getElementById('campaignSubject').value.trim();
+  const html = document.getElementById('campaignHtml').value.trim();
+  const replyTo = document.getElementById('campaignReplyTo').value.trim();
+
+  if (!subject || !html) {
+    alert('Please fill in the Subject and HTML Body before starting the campaign.');
+    return;
+  }
+
+  const provider = (state.savedSMTP && state.savedSMTP.provider) ? state.savedSMTP : {};
+
+  try {
+    const data = await api('/campaign/start', 'POST', {
+      template: { subject, html, replyTo: replyTo || undefined },
+      provider
+    });
+    if (data.error) { alert('❌ ' + data.error); return; }
+    alert('✅ ' + data.message);
+    refreshCampaignStatus();
+  } catch (err) {
+    alert('❌ Failed to start campaign: ' + err.message);
+  }
+}
+
+async function stopCampaign() {
+  try {
+    const data = await api('/campaign/stop', 'POST');
+    alert('🛑 ' + data.message);
+    refreshCampaignStatus();
+  } catch (err) {
+    alert('❌ Failed to stop campaign: ' + err.message);
+  }
+}
+
+async function runSlotNow() {
+  try {
+    const data = await api('/campaign/run-slot-now', 'POST');
+    if (data.skipped) {
+      alert('⏭ Skipped: ' + data.reason);
+    } else {
+      alert(`✅ Batch sent: ${data.sent} sent, ${data.failed} failed (out of ${data.slotSize})`);
+    }
+    refreshCampaignStatus();
+  } catch (err) {
+    alert('❌ Failed: ' + err.message);
+  }
+}
+
+async function updateDailyLimit() {
+  const limit = parseInt(document.getElementById('campaignDailyLimit').value);
+  if (!limit || limit < 1) { alert('Enter a valid daily limit'); return; }
+  try {
+    const data = await api('/campaign/daily-limit', 'POST', { limit });
+    alert('✅ ' + data.message);
+    refreshCampaignStatus();
+  } catch (err) {
+    alert('❌ Failed: ' + err.message);
+  }
+}
+
+setupCampaignDropZone();
+
+</script>
+</body>
+</html>
